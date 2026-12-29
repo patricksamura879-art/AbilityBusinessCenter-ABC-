@@ -1,0 +1,10 @@
+{
+  "name": "ability-business-center",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix backend run dev",
+    "start": "npm --prefix backend start",
+    "install:all": "npm --prefix backend install",
+    "check": "node --check backend/src/server.js && node --check backend/src/app.js"
+  }
+}

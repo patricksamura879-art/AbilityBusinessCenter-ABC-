@@ -1,0 +1,10 @@
+import pg from "pg";
+import { env } from "../config/env.js";
+
+export const pool = new pg.Pool({
+  connectionString: env.databaseUrl,
+  ssl: env.databaseSsl ? { rejectUnauthorized: true } : false,
+  max: env.databasePoolMax,
+  idleTimeoutMillis: env.databasePoolIdleTimeoutMs,
+  connectionTimeoutMillis: env.databaseConnectionTimeoutMs
+});

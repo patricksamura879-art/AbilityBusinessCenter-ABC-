@@ -1,0 +1,24 @@
+[Unit]
+Description=Ability Business Center API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=ability
+Group=ability
+WorkingDirectory=/srv/ability/current/backend
+EnvironmentFile=/srv/ability/current/backend/.env
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/srv/ability/uploads
+
+[Install]
+WantedBy=multi-user.target

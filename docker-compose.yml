@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ability_business
+      POSTGRES_USER: ability
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment environment}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ability_postgres:/var/lib/postgresql/data
+
+volumes:
+  ability_postgres:

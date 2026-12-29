@@ -1,0 +1,14 @@
+{
+  "name": "Ability Business Center",
+  "short_name": "Ability BC",
+  "description": "Inventory, purchases, sales, and profit management",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#073b82",
+  "theme_color": "#073b82",
+  "icons": [
+    { "src": "assets/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
