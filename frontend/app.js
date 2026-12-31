@@ -1060,7 +1060,14 @@
     const data = new FormData(event.currentTarget);
     const password = String(data.get("password") || "");
     if (password && password !== String(data.get("passwordConfirm") || "")) return notify("The new passwords do not match.", true);
-    const payload = { name: String(data.get("name") || "").trim(), username: String(data.get("username") || "").trim(), currentCredential: String(data.get("currentCredential") || "") };
+    let currentUser = {};
+    try { currentUser = JSON.parse(sessionStorage.getItem("ability_user") || "{}"); } catch {}
+    const username = String(data.get("username") || "").trim();
+    const payload = { name: String(data.get("name") || "").trim() };
+    if (username !== currentUser.username || password) {
+      payload.username = username;
+      payload.currentCredential = String(data.get("currentCredential") || "");
+    }
     if (password) payload.password = password;
     try {
       const user = await apiFetch("/api/auth/me", { method: "PATCH", body: JSON.stringify(payload) });
