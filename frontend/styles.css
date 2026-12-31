@@ -95,6 +95,9 @@ a { color: inherit; text-decoration: none; }
 .desktop-login form { display: grid; gap: 12px; margin-top: 20px; }
 .desktop-login input { width: 100%; box-sizing: border-box; border: 1px solid #cad7ea; border-radius: 8px; padding: 12px; font: inherit; }
 .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: white; background: var(--navy); font-weight: 800; }
+.avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.profile-photo-preview { width: 116px; height: 116px; margin: 8px 0 18px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: #e9eff8; color: var(--navy); font-size: 42px; font-weight: 800; }
+.profile-photo-preview img { width: 100%; height: 100%; object-fit: cover; }
 .icon-button { border: 0; background: transparent; color: var(--navy); font-size: 23px; padding: 5px; }
 .menu-button { display: none; }
 .page-content { width: 100%; max-width: 1500px; margin: 0 auto; padding: 24px; flex: 1; }

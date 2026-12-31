@@ -131,10 +131,19 @@
     sessionStorage.setItem("ability_user", JSON.stringify(data.user));
     return data;
   }
+  async function loginWithPassword(username, password) {
+    if (navigator.onLine === false) throw new Error("You are offline. Reconnect before signing in.");
+    const response = await fetch(`${API_BASE}/api/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Invalid username or password.");
+    sessionStorage.setItem("ability_token", data.token);
+    sessionStorage.setItem("ability_user", JSON.stringify(data.user));
+    return data;
+  }
   function renderDesktopLogin() {
     app.innerHTML = setupRequired
       ? `<section class="desktop-login"><h1>Set up Ability Business Center</h1><p>${setupEnabled ? "Create the first administrator account with a private 6 to 8 digit PIN." : "Initial setup is disabled. Configure INITIAL_SETUP_TOKEN on the backend first."}</p><form id="desktopLoginForm"><input name="name" maxlength="120" autocomplete="name" placeholder="Administrator name" aria-label="Administrator name" required><input name="setupToken" type="password" autocomplete="off" placeholder="One-time setup token" aria-label="One-time setup token" required><input name="pin" inputmode="numeric" type="password" minlength="6" maxlength="8" pattern="[0-9]{6,8}" autocomplete="new-password" placeholder="Choose a 6-8 digit PIN" aria-label="Administrator PIN" required><button class="btn primary" type="submit" ${setupEnabled ? "" : "disabled"}>Create administrator</button></form></section>`
-      : `<section class="desktop-login"><h1>Attendant Login</h1><p>Enter your Ability Business Center PIN.</p><form id="desktopLoginForm"><input name="pin" inputmode="numeric" type="password" maxlength="8" placeholder="Enter PIN" aria-label="PIN" required><button class="btn primary" type="submit">Login</button></form></section>`;
+      : `<section class="desktop-login"><h1>Ability Business Center Login</h1><p>Sign in with your username and password, or use your PIN.</p><form id="desktopLoginForm"><input name="username" minlength="3" maxlength="80" autocomplete="username" placeholder="Username" aria-label="Username"><input name="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" placeholder="Password" aria-label="Password"><div style="text-align:center;margin:4px 0;color:#64748b">or</div><input name="pin" inputmode="numeric" type="password" maxlength="8" autocomplete="current-password" placeholder="PIN (4–8 digits)" aria-label="PIN"><button class="btn primary" type="submit">Login</button></form></section>`;
     document.getElementById("desktopLoginForm").addEventListener("submit", async (event) => {
       event.preventDefault();
       const button = event.currentTarget.querySelector("button");
@@ -142,7 +151,9 @@
       try {
         const formData = new FormData(event.currentTarget);
         if (setupRequired) await setupFirstAdmin(String(formData.get("name") || "").trim(), String(formData.get("pin") || ""), String(formData.get("setupToken") || ""));
-        else await loginWithPin(String(formData.get("pin") || ""));
+        else if (String(formData.get("username") || "").trim() && String(formData.get("password") || "")) await loginWithPassword(String(formData.get("username")).trim(), String(formData.get("password")));
+        else if (String(formData.get("pin") || "")) await loginWithPin(String(formData.get("pin") || ""));
+        else throw new Error("Enter your username and password, or your PIN.");
         window.location.reload();
       } catch (error) {
         notify(error.message || "Unable to login.", true);
@@ -155,7 +166,8 @@
     try { user = JSON.parse(sessionStorage.getItem("ability_user") || "null"); } catch {}
     if (!user) return;
     document.getElementById("userName").textContent = user.name || "Admin";
-    document.getElementById("userAvatar").textContent = (user.name || "A").charAt(0).toUpperCase();
+    const avatar = document.getElementById("userAvatar");
+    avatar.innerHTML = user.avatarPath ? `<img src="${escapeHtml(API_BASE + user.avatarPath)}" alt="">` : escapeHtml((user.name || "A").charAt(0).toUpperCase());
   }
 
   function loadState() {
@@ -237,6 +249,19 @@
     app.classList.toggle("mobile-content", mobile);
     if (mobile) {
       app.innerHTML = renderMobile();
+      if (mobilePage === "login" && !setupRequired) {
+        const form = document.getElementById("mobileLoginForm");
+        const pin = form.querySelector('[name="pin"]');
+        pin.required = false;
+        const username = document.createElement("input");
+        username.name = "username"; username.minLength = 3; username.maxLength = 80; username.autocomplete = "username"; username.placeholder = "Username"; username.setAttribute("aria-label", "Username");
+        const password = document.createElement("input");
+        password.name = "password"; password.type = "password"; password.minLength = 8; password.maxLength = 128; password.autocomplete = "current-password"; password.placeholder = "Password"; password.setAttribute("aria-label", "Password");
+        const passwordField = document.createElement("label"); passwordField.className = "mobile-pin-field"; passwordField.append(password);
+        const usernameField = document.createElement("label"); usernameField.className = "mobile-pin-field"; usernameField.append(username);
+        form.insertBefore(passwordField, form.querySelector(".mobile-pin-field"));
+        form.insertBefore(usernameField, passwordField);
+      }
       if (mobilePage === "login" && setupRequired) {
         const form = document.getElementById("mobileLoginForm");
         const name = document.createElement("input");
@@ -276,7 +301,7 @@
       bindMobileEvents();
       return;
     }
-    const pages = { home: renderHome, dashboard: renderDashboard, products: renderProducts, purchases: renderPurchases, stock: renderStockStatus, calculator: renderCalculator, sales: renderSales, reports: renderReports, settings: renderSettings };
+    const pages = { home: renderHome, dashboard: renderDashboard, products: renderProducts, purchases: renderPurchases, stock: renderStockStatus, calculator: renderCalculator, sales: renderSales, reports: renderReports, settings: renderSettings, profile: renderProfile };
     app.innerHTML = (pages[currentPage] || renderHome)();
     bindPageEvents();
   }
@@ -287,7 +312,7 @@
     return `<header class="mobile-header">${backAction ? `<button class="mobile-header-back" data-mobile-action="${backAction}" aria-label="Go back">‹</button>` : `<span class="mobile-header-menu">☰</span>`}<strong>${title}</strong>${trailing}</header>`;
   }
   function mobileBottomNav(active) {
-    const items = [["dashboard","home","Home"],["sales","cart","Sales"],["stock","stock","Stock"],["sync","sync","Sync"]];
+    const items = [["dashboard","home","Home"],["sales","cart","Sales"],["stock","stock","Stock"],["profile","user","Profile"]];
     return `<nav class="mobile-bottom-nav" aria-label="Mobile navigation">${items.map(([page, icon, label]) => `<button class="${active === page ? "active" : ""}" data-mobile-nav="${page}"><span>${iconSvg(icon)}</span>${label}</button>`).join("")}</nav>`;
   }
   function mobileProductRows(products) {
@@ -315,6 +340,7 @@
     if (mobilePage === "alerts") return renderMobileAlerts();
     if (mobilePage === "sync") return renderMobileSync();
     if (mobilePage === "purchase") return renderMobilePurchase();
+    if (mobilePage === "profile") return `<div class="mobile-shell">${mobileStatusBar()}${mobileHeader("My Profile", "back")}<main class="mobile-screen">${renderProfile()}</main>${mobileBottomNav("profile")}</div>`;
     return renderMobileDashboard();
   }
   function renderMobileDashboard() {
@@ -681,6 +707,7 @@
       if (destination === "sales") { mobileProductMode = "sale"; mobileProductSearch = ""; mobilePage = "products"; }
       if (destination === "stock") { mobileProductMode = "stock"; mobileProductSearch = ""; mobilePage = "products"; }
       if (destination === "sync") mobilePage = "sync";
+      if (destination === "profile") mobilePage = "profile";
       render();
     }));
     document.getElementById("mobileLoginForm")?.addEventListener("submit", async (event) => {
@@ -690,9 +717,12 @@
       submit.disabled = true;
       try {
         const formData = new FormData(event.currentTarget);
+        const username = String(formData.get("username") || "").trim();
+        const password = String(formData.get("password") || "");
+        if (!setupRequired && !(username && password) && !pin) throw new Error("Enter your username and password, or your PIN.");
         const data = setupRequired
           ? await setupFirstAdmin(String(formData.get("name") || "").trim(), pin, String(formData.get("setupToken") || ""))
-          : await loginWithPin(pin);
+          : (username && password ? await loginWithPassword(username, password) : await loginWithPin(pin));
         mobilePage = "dashboard";
         await refreshDatabase();
         render();
@@ -715,6 +745,12 @@
     });
     document.getElementById("mobilePurchaseForm")?.addEventListener("submit", saveMobilePurchase);
     document.getElementById("mobileImportFile")?.addEventListener("change", importData);
+    document.getElementById("profileForm")?.addEventListener("submit", saveProfile);
+    document.getElementById("profilePhoto")?.addEventListener("change", (event) => {
+      const file = event.target.files?.[0];
+      if (file) document.getElementById("profilePhotoPreview").innerHTML = `<img src="${URL.createObjectURL(file)}" alt="Selected profile photo preview">`;
+    });
+    document.getElementById("uploadProfilePhoto")?.addEventListener("click", uploadProfilePhoto);
   }
   function handleMobileAction(event) {
     const action = event.currentTarget.dataset.mobileAction;
@@ -830,10 +866,13 @@
       transactionInFlight = false;
     }
   }
-  function profileForm() {
+  function renderProfile() {
     let user = null;
     try { user = JSON.parse(sessionStorage.getItem("ability_user") || "null"); } catch {}
-    return `<div class="modal-backdrop" data-action="dismiss-modal"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle"><div class="modal-header"><h2 id="profileModalTitle">My Profile</h2><button class="icon-button" data-action="close-modal" aria-label="Close">×</button></div><form id="profileForm" class="modal-body"><div class="form-grid"><div class="field full"><label for="profileName">Username</label><input id="profileName" name="name" required maxlength="120" value="${escapeHtml(user?.name || "")}"></div><div class="field full"><label for="profilePin">New PIN/password (4-8 digits)</label><input id="profilePin" name="pin" inputmode="numeric" type="password" minlength="4" maxlength="8" pattern="[0-9]{4,8}" placeholder="Leave blank to keep current PIN"></div></div><div class="modal-actions"><button type="button" class="btn muted-btn" data-action="close-modal">Cancel</button><button type="submit" class="btn primary">Save Profile</button></div></form></section></div>`;
+    const photo = user?.avatarPath ? `<img src="${escapeHtml(API_BASE + user.avatarPath)}" alt="Current profile photo">` : `<span>${escapeHtml((user?.name || "A").charAt(0).toUpperCase())}</span>`;
+    return `${pageHeading("My Profile", "Manage your account details, sign-in credentials, and photo")}
+      <div class="settings-grid"><section class="panel"><h2 class="panel-title">Profile photo</h2><div class="profile-photo-preview" id="profilePhotoPreview">${photo}</div><label class="field"><span>Choose a JPG, PNG, or WebP image (up to 4 MB)</span><input id="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="btn primary" id="uploadProfilePhoto" type="button" style="margin-top:14px">Save Photo</button></section>
+      <section class="panel"><h2 class="panel-title">Profile and sign-in</h2><form id="profileForm" class="form-grid"><div class="field full"><label for="profileName">Display name</label><input id="profileName" name="name" required maxlength="120" autocomplete="name" value="${escapeHtml(user?.name || "")}"></div><div class="field full"><label for="profileUsername">Username</label><input id="profileUsername" name="username" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" autocomplete="username" value="${escapeHtml(user?.username || "")}"><small class="field-help">Use 3–80 letters, numbers, dots, underscores, or hyphens.</small></div><div class="field"><label for="profilePassword">New password</label><input id="profilePassword" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Leave blank to keep current password"></div><div class="field"><label for="profilePasswordConfirm">Confirm new password</label><input id="profilePasswordConfirm" name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Repeat new password"></div><div class="field full"><label for="profileCredential">Current password or PIN</label><input id="profileCredential" name="currentCredential" type="password" autocomplete="current-password" placeholder="Required to change username or password"></div><div class="field full"><button class="btn primary" type="submit">Save Profile</button></div></form><p class="field-help" style="margin-top:16px">Your current PIN will continue to work after setting a password.</p></section></div>`;
   }
   function productDownloadPreviewForm() {
     const rows = [...state.products].sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<tr class="${Number(p.stock) <= 0 ? "out" : ""}"><td>${escapeHtml(p.name)}</td><td>${escapeHtml(p.category)}</td><td>${Number(p.stock).toLocaleString()} ${escapeHtml(p.sellingUnit)}</td><td>${money(p.sellingPrice)}</td><td>${Number(p.stock) <= 0 ? "OUT OF STOCK" : "IN STOCK"}</td></tr>`).join("");
@@ -871,6 +910,12 @@
     document.getElementById("subcategoryFilter")?.addEventListener("change", () => { productPage = 1; render(); });
     app.querySelectorAll("[data-page-index]").forEach((button) => button.addEventListener("click", () => { productPage = Number(button.dataset.pageIndex); render(); }));
     document.getElementById("productForm")?.addEventListener("submit", saveProduct);
+    document.getElementById("profileForm")?.addEventListener("submit", saveProfile);
+    document.getElementById("profilePhoto")?.addEventListener("change", (event) => {
+      const file = event.target.files?.[0];
+      if (file) document.getElementById("profilePhotoPreview").innerHTML = `<img src="${URL.createObjectURL(file)}" alt="Selected profile photo preview">`;
+    });
+    document.getElementById("uploadProfilePhoto")?.addEventListener("click", uploadProfilePhoto);
     document.getElementById("purchaseForm")?.addEventListener("input", (event) => {
       if (event.target.name === "cost") event.target.dataset.touched = "1";
       updatePurchasePreview();
@@ -1013,18 +1058,33 @@
   async function saveProfile(event) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const payload = { name: String(data.get("name") || "").trim() };
-    const pin = String(data.get("pin") || "").trim();
-    if (pin) payload.pin = pin;
+    const password = String(data.get("password") || "");
+    if (password && password !== String(data.get("passwordConfirm") || "")) return notify("The new passwords do not match.", true);
+    const payload = { name: String(data.get("name") || "").trim(), username: String(data.get("username") || "").trim(), currentCredential: String(data.get("currentCredential") || "") };
+    if (password) payload.password = password;
     try {
       const user = await apiFetch("/api/auth/me", { method: "PATCH", body: JSON.stringify(payload) });
       sessionStorage.setItem("ability_user", JSON.stringify(user));
       updateUserMenu();
-      closeModal();
+      document.getElementById("profileCredential").value = "";
+      document.getElementById("profilePassword").value = "";
+      document.getElementById("profilePasswordConfirm").value = "";
       notify("Profile updated.");
     } catch (error) {
       notify(error.message, true);
     }
+  }
+  async function uploadProfilePhoto() {
+    const file = document.getElementById("profilePhoto")?.files?.[0];
+    if (!file) return notify("Choose a profile photo first.", true);
+    const form = new FormData(); form.append("avatar", file);
+    try {
+      const user = await apiFetch("/api/auth/me/avatar", { method: "POST", body: form });
+      sessionStorage.setItem("ability_user", JSON.stringify(user));
+      updateUserMenu();
+      document.getElementById("profilePhotoPreview").innerHTML = `<img src="${escapeHtml(API_BASE + user.avatarPath)}?t=${Date.now()}" alt="Current profile photo">`;
+      notify("Profile photo updated.");
+    } catch (error) { notify(error.message, true); }
   }
   async function savePurchase(event) {
     event.preventDefault();
@@ -1162,7 +1222,8 @@
   document.getElementById("profileButton")?.addEventListener("click", () => {
     userDropdown.hidden = true;
     userMenuButton.setAttribute("aria-expanded", "false");
-    showModal(profileForm());
+    if (window.matchMedia("(max-width: 760px)").matches) { mobilePage = "profile"; render(); }
+    else navTo("profile");
   });
   const mobileBreakpoint = window.matchMedia("(max-width: 760px)");
   if (mobileBreakpoint.addEventListener) mobileBreakpoint.addEventListener("change", render);
@@ -1175,7 +1236,12 @@
       return;
     }
     if (apiToken()) {
-      try { await refreshDatabase(); }
+      try {
+        const user = await apiFetch("/api/auth/me");
+        sessionStorage.setItem("ability_user", JSON.stringify(user));
+        updateUserMenu();
+        await refreshDatabase();
+      }
       catch (error) { sessionStorage.removeItem("ability_token"); if (!mobile) window.location.reload(); else mobilePage = "login"; }
     }
     render();

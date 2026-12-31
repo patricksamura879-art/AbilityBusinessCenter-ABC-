@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import pg from "pg";
 import dotenv from "dotenv";
 import path from "node:path";
+import crypto from "node:crypto";
 
 dotenv.config({ path: path.resolve(process.cwd(), ".env") });
 
@@ -19,8 +20,8 @@ try {
   }
   const pinHash = await bcrypt.hash(ADMIN_PIN, 12);
   const result = await pool.query(
-    "INSERT INTO users(name,pin_hash,role,active) VALUES ($1,$2,'admin',TRUE) RETURNING id,name,role,active",
-    [ADMIN_NAME.trim(), pinHash]
+    "INSERT INTO users(name,username,pin_hash,role,active) VALUES ($1,$2,$3,'admin',TRUE) RETURNING id,name,username,role,active",
+    [ADMIN_NAME.trim(), `user-${crypto.randomUUID().slice(0, 8)}`, pinHash]
   );
   console.log(`Administrator provisioned: ${result.rows[0].name}`);
 } finally {
