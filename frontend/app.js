@@ -51,6 +51,26 @@
 
   const apiToken = () => sessionStorage.getItem("ability_token");
   const API_BASE = String(window.__ABILITY_CONFIG__?.API_BASE_URL || "").replace(/\/+$/, "");
+  let setupRequired = false;
+  let setupEnabled = false;
+  async function refreshSetupStatus() {
+    const response = await fetch(`${API_BASE}/api/auth/status`, { cache: "no-store" });
+    if (!response.ok) throw new Error("Could not check the backend setup status.");
+    const data = await response.json();
+    setupRequired = Boolean(data.setupRequired);
+    setupEnabled = Boolean(data.setupEnabled);
+  }
+  async function setupFirstAdmin(name, pin, setupToken) {
+    const response = await fetch(`${API_BASE}/api/auth/setup`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Initial-Setup-Token": setupToken }, body: JSON.stringify({ name, pin })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data?.error || "Unable to complete first-time setup.");
+    setupRequired = false;
+    sessionStorage.setItem("ability_token", data.token);
+    sessionStorage.setItem("ability_user", JSON.stringify(data.user));
+    return data;
+  }
   async function apiFetch(path, options = {}) {
     if (navigator.onLine === false) throw new Error("You are offline. Reconnect before changing business records.");
     const token = apiToken();
@@ -112,13 +132,17 @@
     return data;
   }
   function renderDesktopLogin() {
-    app.innerHTML = `<section class="desktop-login"><h1>Attendant Login</h1><p>Enter your Ability Business Center PIN.</p><form id="desktopLoginForm"><input name="pin" inputmode="numeric" type="password" maxlength="8" placeholder="Enter PIN" aria-label="PIN" required><button class="btn primary" type="submit">Login</button></form></section>`;
+    app.innerHTML = setupRequired
+      ? `<section class="desktop-login"><h1>Set up Ability Business Center</h1><p>${setupEnabled ? "Create the first administrator account with a private 6 to 8 digit PIN." : "Initial setup is disabled. Configure INITIAL_SETUP_TOKEN on the backend first."}</p><form id="desktopLoginForm"><input name="name" maxlength="120" autocomplete="name" placeholder="Administrator name" aria-label="Administrator name" required><input name="setupToken" type="password" autocomplete="off" placeholder="One-time setup token" aria-label="One-time setup token" required><input name="pin" inputmode="numeric" type="password" minlength="6" maxlength="8" pattern="[0-9]{6,8}" autocomplete="new-password" placeholder="Choose a 6-8 digit PIN" aria-label="Administrator PIN" required><button class="btn primary" type="submit" ${setupEnabled ? "" : "disabled"}>Create administrator</button></form></section>`
+      : `<section class="desktop-login"><h1>Attendant Login</h1><p>Enter your Ability Business Center PIN.</p><form id="desktopLoginForm"><input name="pin" inputmode="numeric" type="password" maxlength="8" placeholder="Enter PIN" aria-label="PIN" required><button class="btn primary" type="submit">Login</button></form></section>`;
     document.getElementById("desktopLoginForm").addEventListener("submit", async (event) => {
       event.preventDefault();
       const button = event.currentTarget.querySelector("button");
       button.disabled = true;
       try {
-        await loginWithPin(String(new FormData(event.currentTarget).get("pin") || ""));
+        const formData = new FormData(event.currentTarget);
+        if (setupRequired) await setupFirstAdmin(String(formData.get("name") || "").trim(), String(formData.get("pin") || ""), String(formData.get("setupToken") || ""));
+        else await loginWithPin(String(formData.get("pin") || ""));
         window.location.reload();
       } catch (error) {
         notify(error.message || "Unable to login.", true);
@@ -213,6 +237,42 @@
     app.classList.toggle("mobile-content", mobile);
     if (mobile) {
       app.innerHTML = renderMobile();
+      if (mobilePage === "login" && setupRequired) {
+        const form = document.getElementById("mobileLoginForm");
+        const name = document.createElement("input");
+        name.name = "name";
+        name.maxLength = 120;
+        name.autocomplete = "name";
+        name.placeholder = "Administrator name";
+        name.setAttribute("aria-label", "Administrator name");
+        name.required = true;
+        const token = document.createElement("input");
+        token.name = "setupToken";
+        token.type = "password";
+        token.autocomplete = "off";
+        token.placeholder = "One-time setup token";
+        token.setAttribute("aria-label", "One-time setup token");
+        token.required = true;
+        const field = document.createElement("label");
+        field.className = "mobile-pin-field";
+        field.append(name);
+        const tokenField = document.createElement("label");
+        tokenField.className = "mobile-pin-field";
+        tokenField.append(token);
+        form.insertBefore(field, form.querySelector(".mobile-pin-field"));
+        form.insertBefore(tokenField, form.querySelector(".mobile-pin-field").nextSibling);
+        form.querySelector("h1").lastChild.textContent = " Initial Setup";
+        const pin = form.querySelector('[name="pin"]');
+        pin.minLength = 6;
+        pin.pattern = "[0-9]{6,8}";
+        pin.autocomplete = "new-password";
+        pin.placeholder = "Choose a 6-8 digit PIN...";
+        form.querySelector('button[type="submit"]').textContent = "Create administrator";
+        form.querySelector('button[type="submit"]').disabled = !setupEnabled;
+        form.querySelector("small").textContent = setupEnabled
+          ? "This creates the first administrator on this database."
+          : "Initial setup is disabled. Configure INITIAL_SETUP_TOKEN on the backend first.";
+      }
       bindMobileEvents();
       return;
     }
@@ -609,9 +669,9 @@
   function renderSettings() {
     return `${pageHeading("System Settings", "Manage your local business preferences and data")}
       <div class="settings-grid"><section class="panel"><h2 class="panel-title">Business preferences</h2><form id="settingsForm" class="form-grid"><div class="field full"><label for="businessName">Business name</label><input id="businessName" name="businessName" maxlength="80" value="${escapeHtml(state.settings.businessName)}" required></div><div class="field full"><label for="currency">Currency label</label><input id="currency" name="currency" maxlength="8" value="${escapeHtml(state.settings.currency)}" required><small class="field-help">This label is used for prices and reports, e.g. Le, $, or NLe.</small></div><div class="field full"><button class="btn primary" type="submit">Save Preferences</button></div></form></section>
-      <section class="panel"><h2 class="panel-title">Backup and restore</h2><p class="field-help" style="font-size:13px;line-height:1.55">Your data is stored in this browser on this device. Export a backup regularly to keep a copy or move your data.</p><div class="setting-actions"><button class="btn success" data-action="export-data">⬇ Export Backup</button><button class="btn muted-btn" data-action="import-data">⬆ Import Backup</button><input class="file-input" id="importFile" type="file" accept="application/json,.json"></div></section>
-      <section class="panel"><h2 class="panel-title">Data overview</h2><div class="summary-row"><span>Products</span><strong>${state.products.length}</strong></div><div class="summary-row"><span>Purchase records</span><strong>${state.purchases.length}</strong></div><div class="summary-row"><span>Sales records</span><strong>${state.sales.length}</strong></div><div class="notice" style="margin-top:12px">This is a single-browser application. It does not provide user accounts, cloud sync, or server-side backups.</div></section>
-      <section class="panel"><h2 class="panel-title">Reset application data</h2><p class="field-help" style="font-size:13px;line-height:1.55">Reset all products, purchases, and sales to the original sample product list. Export a backup first if you need to keep your data.</p><button class="btn danger" data-action="reset-data">Reset All Data</button></section></div>`;
+      <section class="panel"><h2 class="panel-title">Backup and restore</h2><p class="field-help" style="font-size:13px;line-height:1.55">Business records are stored in the shared PostgreSQL database. Export a JSON copy regularly; restore is handled through the approved server backup procedure.</p><div class="setting-actions"><button class="btn success" data-action="export-data">⬇ Export Backup</button></div></section>
+      <section class="panel"><h2 class="panel-title">Data overview</h2><div class="summary-row"><span>Products</span><strong>${state.products.length}</strong></div><div class="summary-row"><span>Purchase records</span><strong>${state.purchases.length}</strong></div><div class="summary-row"><span>Sales records</span><strong>${state.sales.length}</strong></div><div class="notice" style="margin-top:12px">Authorized users share the same database across connected devices.</div></section>
+      <section class="panel"><h2 class="panel-title">Reset application data</h2><p class="field-help" style="font-size:13px;line-height:1.55">This destructive action is disabled in production. Export a backup first if your administrator has enabled reset for a controlled environment.</p><button class="btn danger" data-action="reset-data">Reset All Data</button></section></div>`;
   }
   function bindMobileEvents() {
     app.querySelectorAll("[data-mobile-action]").forEach((button) => button.addEventListener("click", handleMobileAction));
@@ -629,7 +689,10 @@
       const submit = event.currentTarget.querySelector('button[type="submit"]');
       submit.disabled = true;
       try {
-        const data = await loginWithPin(pin);
+        const formData = new FormData(event.currentTarget);
+        const data = setupRequired
+          ? await setupFirstAdmin(String(formData.get("name") || "").trim(), pin, String(formData.get("setupToken") || ""))
+          : await loginWithPin(pin);
         mobilePage = "dashboard";
         await refreshDatabase();
         render();
@@ -1066,7 +1129,7 @@
     event.target.value = "";
   }
   async function resetData() {
-    if (!confirm("Reset all products, purchases, and sales? This cannot be undone. Export a backup first if you need to keep your data.")) return;
+    if (!confirm("Delete all products, purchases, and sales from the shared database? This cannot be undone. Export a backup first if you need to keep your data.")) return;
     try {
       await apiFetch("/api/reset", { method: "DELETE" });
       await refreshDatabase();
@@ -1106,6 +1169,7 @@
   else mobileBreakpoint.addListener(render);
   (async () => {
     const mobile = window.matchMedia("(max-width: 760px)").matches;
+    try { await refreshSetupStatus(); } catch (error) { console.error(error); }
     if (!mobile && !apiToken()) {
       renderDesktopLogin();
       return;

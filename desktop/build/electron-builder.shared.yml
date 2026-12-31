@@ -1,0 +1,21 @@
+appId: com.ability.businesscenter.shared
+productName: Ability Business Center Shared
+directories:
+  output: dist-shared
+files:
+  - main.js
+  - package.json
+extraResources:
+  - from: install-shared.ps1
+    to: install-shared.ps1
+win:
+  target: nsis
+  icon: ../frontend/assets/app-icon-512.png
+  artifactName: Ability-Business-Center-Shared-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  perMachine: true
+  include: build/installer-shared.nsh

@@ -5,6 +5,13 @@ server {
     return 301 https://$host$request_uri;
 }
 
+# Certificate issuance:
+# sudo certbot --nginx -d api.example-host.invalid
+# Renewal:
+# sudo certbot renew --dry-run
+# Verify renewal:
+# sudo systemctl status certbot.timer
+
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;

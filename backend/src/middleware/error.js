@@ -4,7 +4,12 @@ export function notFound(req, res) {
 
 export function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error);
-  console.error(error);
+  console.error("Request failed.", {
+    method: req.method,
+    path: req.path,
+    name: error.name,
+    code: error.code
+  });
   if (error.name === "MulterError" || error.message === "Only JPG, PNG, and WebP images are allowed." ||
       error.message === "The uploaded file is not a valid JPG, PNG, or WebP image.") {
     return res.status(400).json({ error: error.message });

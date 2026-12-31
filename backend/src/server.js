@@ -2,7 +2,7 @@ import app from "./app.js";
 import { env } from "./config/env.js";
 import { pool } from "./db/pool.js";
 
-const server = app.listen(env.port, () => console.log(`Ability Business Center API listening on port ${env.port}`));
+const server = app.listen(env.port, env.host, () => console.log(`Ability Business Center API listening on ${env.host}:${env.port}`));
 
 let shuttingDown = false;
 async function shutdown(signal) {

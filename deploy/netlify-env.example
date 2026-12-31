@@ -1,1 +1,8 @@
-API_BASE_URL=https://api.example-host.invalid
+NODE_ENV=production
+DATABASE_URL=postgresql://ROLE:PASSWORD@STAGING_POOLED_HOST/neondb?sslmode=verify-full
+JWT_SECRET=GENERATE_A_UNIQUE_RANDOM_SECRET_AT_LEAST_32_CHARACTERS
+CORS_ORIGINS=https://ability-business-center.netlify.app
+DATABASE_SSL=require
+DATABASE_POOL_MAX=5
+UPLOAD_STORAGE=netlify-blobs
+UPLOAD_MAX_FILE_SIZE=4194304

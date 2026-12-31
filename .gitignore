@@ -1,5 +1,10 @@
 node_modules/
 backend/.env
+backend/.env.staging
+backend/.env.migration-test
+backend/.env.*
+!backend/.env.example
+!backend/.env.staging.example
 backend/uploads/*
 !backend/uploads/.gitkeep
 backend/runtime-config.json
@@ -8,6 +13,7 @@ backend/runtime/*.mjs
 backend/runtime/*.map
 desktop/data/*.dump
 desktop/dist/
+desktop/dist-shared/
 postgres-installer/*.exe
 .netlify/
 *.log
@@ -17,3 +23,4 @@ postgres-installer/*.exe
 *.key
 *.pfx
 *.p12
+.neon

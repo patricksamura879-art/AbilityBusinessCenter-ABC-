@@ -1,11 +1,12 @@
 {
   "name": "ability-business-center-desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis",
+    "dist:shared": "electron-builder --win nsis --config build/electron-builder.shared.yml"
   },
   "devDependencies": {
     "electron": "^37.2.6",
@@ -26,7 +27,9 @@
       { "from": "../frontend", "to": "frontend" },
       { "from": "../postgres-installer", "to": "postgres-installer", "filter": ["*.exe"] },
       { "from": "../backend/src/db/schema.sql", "to": "backend/schema.sql" },
-      { "from": "install-postgres.ps1", "to": "install-postgres.ps1" }
+      { "from": "install-postgres.ps1", "to": "install-postgres.ps1" },
+      { "from": "backup-database.ps1", "to": "backup-database.ps1" },
+      { "from": "restore-database-test.ps1", "to": "restore-database-test.ps1" }
     ],
     "icon": "../frontend/assets/app-icon-512.png",
     "win": { "target": ["nsis"], "icon": "../frontend/assets/app-icon-512.png", "artifactName": "Ability-Business-Center-Setup-${version}.${ext}" },

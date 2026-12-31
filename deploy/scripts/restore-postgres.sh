@@ -18,4 +18,5 @@ if [[ "$target_id" != "$RESTORE_TARGET_ID" ]]; then
 fi
 
 pg_restore --list "$RESTORE_DUMP" >/dev/null
+sha256sum --check "${RESTORE_DUMP}.sha256"
 pg_restore --exit-on-error --dbname="$DATABASE_URL" --clean --if-exists --no-owner --no-privileges "$RESTORE_DUMP"

@@ -1,6 +1,23 @@
 [build]
   publish = "frontend"
-  command = "bash deploy/netlify-build.sh"
+  command = "npm --prefix backend ci && node deploy/netlify-build.mjs"
+
+[functions]
+  directory = "backend/netlify/functions"
+  node_bundler = "esbuild"
+  external_node_modules = ["@netlify/blobs"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/uploads/*"
+  to = "/.netlify/functions/api/uploads/:splat"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/*"

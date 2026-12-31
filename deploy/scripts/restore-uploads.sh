@@ -21,4 +21,5 @@ if [[ "$UPLOAD_DIR" == "/" || "$UPLOAD_DIR" == "$(dirname "$UPLOAD_DIR")" ]]; th
 fi
 
 mkdir -p "$UPLOAD_DIR"
+sha256sum --check "${RESTORE_ARCHIVE}.sha256"
 tar -C "$(dirname "$UPLOAD_DIR")" -xzf "$RESTORE_ARCHIVE"

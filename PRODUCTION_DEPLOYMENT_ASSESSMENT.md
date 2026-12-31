@@ -1,6 +1,14 @@
 # Production Deployment Assessment
 
-Date: 2026-12-29
+Current review: 2026-12-31
+
+> **Current production state:** the site is live at <https://ability-business-center.netlify.app> and connected to the Neon production branch. Health, setup status, PWA assets, production admin login, and authenticated product access passed. Production contains 77 products, 7 categories, one admin, and no imported purchase or sales history. The Shared Windows installer 1.1.0 opens this same hosted app and has been built, but still needs owner-PC acceptance. Its unsigned status may trigger SmartScreen. The old 1.0.1 installer remains standalone with its own database.
+
+> The detailed assessment below was written on 2026-12-29 and is retained as a historical snapshot. Its readiness claims are superseded by this review: versioned migrations, login throttling, PostgreSQL health/readiness checks, transaction idempotency, and automated tests are now present. The current backend suite passes (12 tests). The local API was not running during the 2026-12-30 review, and no live cloud deployment was verified. The current desktop installer uses its own local database and is not a remote thin client.
+
+Remaining handover work is owner-PC acceptance, verifying backup and restore procedures, and testing purchases, sales, reports, and image upload with the owner. No historical purchases or sales were copied from the local backup. The shared Windows installer requires an internet connection; use it, not the old standalone installer, for records shared with web/mobile.
+
+Historical date: 2026-12-29
 
 Status: **READ-ONLY technical assessment; no implementation has been started.**
 

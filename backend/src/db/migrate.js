@@ -1,7 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import pg from "pg";
 import { pool } from "./pool.js";
+import { env } from "../config/env.js";
 
 async function migrate() {
   const migrationsDirectory = path.resolve(process.cwd(), "migrations");
@@ -9,7 +11,14 @@ async function migrate() {
     .filter((file) => /^\d+.*\.sql$/.test(file))
     .sort();
 
-  const client = await pool.connect();
+  const migrationPool = new pg.Pool({
+    connectionString: env.databaseMigrationUrl,
+    ssl: env.databaseSsl ? { rejectUnauthorized: true } : false,
+    max: env.databasePoolMax,
+    idleTimeoutMillis: env.databasePoolIdleTimeoutMs,
+    connectionTimeoutMillis: env.databaseConnectionTimeoutMs
+  });
+  const client = await migrationPool.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext('ability_business_migrations'))");
@@ -43,6 +52,7 @@ async function migrate() {
     throw error;
   } finally {
     client.release();
+    await migrationPool.end();
   }
 }
 

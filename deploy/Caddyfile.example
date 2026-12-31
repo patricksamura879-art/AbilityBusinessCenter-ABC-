@@ -4,6 +4,9 @@ api.example-host.invalid {
         header_up X-Forwarded-For {remote_host}
         header_up X-Forwarded-Proto {scheme}
     }
+
+    # Caddy obtains and renews certificates automatically when DNS points the domain
+    # to the VM public IP. Certificate storage is protected by Caddy's system user.
     request_body {
         max_size 6MB
     }

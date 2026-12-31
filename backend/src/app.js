@@ -9,6 +9,7 @@ import reportRoutes from "./routes/reports.js";
 import { authenticate, authorize } from "./middleware/auth.js";
 import { pool } from "./db/pool.js";
 import { env } from "./config/env.js";
+import { sendStoredImage } from "./services/uploads.js";
 import { notFound, errorHandler } from "./middleware/error.js";
 
 const app = express();
@@ -17,14 +18,16 @@ const backendDirectory = process.cwd();
 app.disable("x-powered-by");
 app.set("trust proxy", env.trustedProxyHops);
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
-app.use(cors({
+app.use((req, res, next) => cors({
   origin(origin, callback) {
-    if (!origin || env.corsOrigins.includes(origin)) return callback(null, true);
+    const netlifyOrigins = [process.env.URL, process.env.DEPLOY_PRIME_URL].filter(Boolean).map((value) => value.replace(/\/$/, ""));
+    const requestOrigin = `${req.protocol}://${req.get("host")}`;
+    if (!origin || origin === requestOrigin || netlifyOrigins.includes(origin) || env.corsOrigins.includes(origin)) return callback(null, true);
     const error = new Error("Origin is not allowed.");
     error.status = 403;
     callback(error);
   }
-}));
+})(req, res, next));
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", async (req, res, next) => {
@@ -74,7 +77,7 @@ app.delete("/api/reset", authenticate, authorize("admin"), async (req, res, next
   } catch (error) { next(error); }
 });
 
-app.use("/uploads", express.static(env.uploadDir));
+app.get("/uploads/:filename", sendStoredImage);
 app.use(express.static(path.resolve(backendDirectory, "../frontend")));
 app.use((req, res, next) => {
   if (req.path.startsWith("/api") || req.path.startsWith("/uploads")) return next();
